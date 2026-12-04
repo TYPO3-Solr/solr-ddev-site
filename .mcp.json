@@ -1,7 +1,7 @@
 {
 	"mcpServers": {
 		"xdebug": {
-			"command": "xdebug-mcp",
+			"command": ".ddev/xdebug/xdebug-mcp",
 			"env": {
 				"XDEBUG_HOST": "127.0.0.1",
 				"XDEBUG_PORT": "9004",

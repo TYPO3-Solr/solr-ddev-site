@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#
+# Starts xdebug-mcp for Claude Code, wherever Claude Code runs. `.mcp.json` points here.
+#
+# The MCP server always runs inside the web container: its DBGp listener must be reachable
+# from the in-container proxy on 127.0.0.1, which is also the address `dbgp-proxy
+# register-mcp` registers, and the binary is pinned in the image. From the host, the stdio
+# transport is therefore piped in with `docker exec -i` — `ddev exec` drops stdin without
+# a TTY, so the server would never see a request. See Documentation/Xdebug-DBGp.md.
+
+set -euo pipefail
+
+if [ "${IS_DDEV_PROJECT:-}" = "true" ]; then
+    exec xdebug-mcp "$@"
+fi
+
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APPROOT="$(cd "$SELF_DIR/../.." && pwd)"
+
+# By approot rather than by name, so several solr-ddev-site instances can run at once.
+container="$(docker ps -q \
+    --filter "label=com.ddev.approot=$APPROOT" \
+    --filter "label=com.docker.compose.service=web" | head -1)"
+if [ -z "$container" ]; then
+    echo "xdebug-mcp: no running DDEV web container for $APPROOT — run 'ddev start' first." >&2
+    exit 1
+fi
+
+# Claude Code sets the `env` block of .mcp.json on this process; hand those variables on.
+env_args=()
+while IFS= read -r name; do
+    env_args+=(-e "$name")
+done < <(compgen -e | grep -E '^(XDEBUG_|DBGP_|LOG_LEVEL$|MAX_DATA$|PATH_MAPPINGS$)' || true)
+
+# The `+` form keeps an empty array legal under `set -u` on macOS's bash 3.2.
+exec docker exec -i -u "$(id -u):$(id -g)" -w /var/www/html ${env_args[@]+"${env_args[@]}"} \
+    "$container" xdebug-mcp "$@"

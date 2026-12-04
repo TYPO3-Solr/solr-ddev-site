@@ -68,8 +68,8 @@ line — `9` + major + minor, matching `extra.branch-alias` in
 
 That file is the **single source of truth** — `.ddev/xdebug/dbgp-proxy` reads the port back
 out of it, so the published port and the port the proxy listens on cannot drift apart. Host
-port and container port are deliberately identical, which is what makes `DBGP_PROXY_PORT`
-the same value whether `xdebug-mcp` runs in the container or on the host.
+port and container port are deliberately identical, which is what lets PHPStorm on the host
+and `xdebug-mcp` in the container (`DBGP_PROXY_PORT`) use the same number.
 
 These sit below both ephemeral ranges (Linux `32768-60999`, macOS `49152-65535`), so the OS
 will never claim one for an outgoing connection. `/etc/services` has nothing in 91xx beyond
@@ -117,8 +117,9 @@ still delivered — it just runs straight through without stopping, which looks 
 still logs `IDE connected` / `Init forwarded`, whereas an unregistered IDE logs
 `Could not find IDE connection for IDE Key`.
 
-`xdebug-mcp` needs no mapping because it runs inside the container, where those paths are
-real. It would need `PATH_MAPPINGS` only if it ran on the host — the macOS case.
+`xdebug-mcp` needs no mapping because it always runs inside the container, where those paths
+are real — also when Claude Code itself runs on the host, see
+[Claude Code on the host](#claude-code-on-the-host).
 
 ## Setup
 
@@ -249,10 +250,9 @@ ddev xdebug-run vendor/bin/typo3 scheduler:run
 ddev xdebug-run -k claude vendor/bin/typo3 solr:index
 ```
 
-Where Claude Code runs decides the invocation. On a sandboxed host (macOS/Windows today,
-possibly Linux later) `ddev` is available and the commands above work as written. When Claude
-Code runs *inside* the web container — the current Linux arrangement, since there is no
-sandbox for it there — `ddev` is not on `PATH`, so it calls the script by path:
+Where Claude Code runs decides the invocation. On the host `ddev` is available and the
+commands above work as written. When Claude Code runs *inside* the web container
+(`Documentation/Claude-Code.md`), `ddev` is not on `PATH`, so it calls the script by path:
 
 ```bash
 /var/www/html/.ddev/xdebug/xdebug-run -k claude vendor/bin/typo3 scheduler:run
@@ -450,6 +450,7 @@ and without a proxy the cookie cannot change the target.
 | `.ddev/xdebug/dbgp-proxy`                | routing toggle + proxy lifecycle (`on`/`off`/`status`/`install`/`start`/`stop`/`daemon`/`register-mcp`)                                                      |
 | `.ddev/xdebug/xdebug-run`                | arm Xdebug, run one command with an idekey, disarm                                                                                                           |
 | `.mcp.json`                              | *declares* the `xdebug-mcp` server (listener + registration as idekey `claude`); not enabled until a developer opts in                                       |
+| `.ddev/xdebug/xdebug-mcp`                | `.mcp.json`'s `command`: starts `xdebug-mcp` in the web container, directly or from the host via `docker exec -i`                                            |
 | `.ddev/web-build/Dockerfile.xdebug-dbgp` | bakes `xdebug-mcp` (pinned) and `dbgpProxy` into the web image                                                                                               |
 
 The browser session switch lives in the sitepackage, because it has to be delivered by TYPO3:
@@ -497,20 +498,26 @@ xdebug.log_level = 10
 Create the file first with `install -m 0666 /dev/null /tmp/xdebug.log`; it has to be
 writable by the PHP user, or Xdebug silently reports `could not be opened`.
 
-## macOS host
+## Claude Code on the host
+
+Nothing changes in `.mcp.json` when Claude Code runs on the host instead of in the web
+container: `xdebug-mcp` stays in the container either way. Its `command`,
+`.ddev/xdebug/xdebug-mcp`, runs the server directly when it is already inside, and otherwise
+pipes the MCP stdio in with `docker exec -i`, passing the `env` block along. So the listener
+is still on the container's `127.0.0.1:9004` — the address `register-mcp` checks and
+registers — the pinned binary is used, and no `PATH_MAPPINGS` are needed. Tested on Linux for
+CLI and web requests.
+
+- **Not `ddev exec`.** It drops stdin when there is no TTY, which an MCP server never has;
+  the server starts, logs `ready`, and never sees a request.
+- The container is found by its `com.ddev.approot` label, so several solr-ddev-site
+  instances can run side by side. With DDEV stopped, the launcher exits with a message
+  instead of leaving Claude Code waiting.
+
+### PHPStorm on macOS
 
 Untested, but the published port is what makes it viable rather than a special case. Docker
 Desktop cannot route to container IPs, which is exactly the hop publishing removes: PHPStorm
-and a host-side `xdebug-mcp` both reach the proxy at `127.0.0.1:9140`, and the proxy dials
-back out to the host using the peer address from each registration — a direction Docker
-Desktop does support. The PHPStorm settings are therefore identical to Linux.
-
-Two deltas remain, both in `.mcp.json`, because Claude Code is sandboxed on macOS and so
-`xdebug-mcp` runs on the host rather than in the container:
-
-- `command` needs a host-side invocation instead of the in-container `xdebug-mcp`.
-- `XDEBUG_HOST` must be `0.0.0.0` rather than `127.0.0.1`, so the listener accepts the
-  proxy's call-back from the Docker gateway instead of only loopback.
-
-`DBGP_PROXY_HOST`, `DBGP_PROXY_PORT` and `DBGP_IDEKEY` are unchanged — that is the payoff of
-publishing host port and container port as the same number.
+reaches the proxy at `127.0.0.1:9140`, and the proxy dials back out to the host using the peer
+address from its registration — a direction Docker Desktop does support. The PHPStorm settings
+are therefore identical to Linux.
