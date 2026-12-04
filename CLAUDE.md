@@ -25,7 +25,7 @@ DDEV-based development environment for **Apache Solr for TYPO3** - an enterprise
 
 ## Essential Commands
 
-### Running Tests (inside DDEV container)
+### Running Tests
 ```bash
 # Unit tests
 ddev composer tests:solr:unit
@@ -86,7 +86,7 @@ Use this as a reference when making TYPO3 14 compatibility changes to:
 **Setup (if folder is empty):**
 1. Clone the branch: `git clone -b release-13.1.x git@github.com:TYPO3-Solr/solr-ddev-site.git TYPO3-13.4_and_EXT_solr_13.1_State`
 2. Change `name: solr-13.1` to `name: solr-13.1-ref` inside of `TYPO3-13.4_and_EXT_solr_13.1_State/.ddev/config.yaml`
-3. Ask the developer to run `ddev start` on host in this directory (cannot be done from inside DDEV container)
+3. Run `ddev start` in this directory. From inside the DDEV web container `ddev` is not available, so ask the developer to run it on the host.
 
 ### Multi-Repository Structure
 The `packages/ext-*` folders are **separate git repositories** cloned into this development environment - not a monorepo. Each extension has its own repository at https://github.com/TYPO3-Solr/.
@@ -150,9 +150,9 @@ When working on `packages/ext-*` code, always look up how to use the TYPO3 Core 
 Opt-in and off by default: `ddev dbgp-proxy on` loads Xdebug, enables DBGp routing and starts
 the proxy; `off` reverts all three. Full setup in `Documentation/Xdebug-DBGp.md`.
 
-Where Claude Code itself runs decides how to invoke this. Inside the web container `ddev` is
-not on `PATH`; on a sandboxed host (macOS/Windows today, possibly Linux later) it is, and
-`ddev` execs into the container. Detect with `command -v ddev` or `$IS_DDEV_PROJECT`.
+Where Claude Code itself runs decides how to invoke this.
+Inside the web container `ddev` is not on `PATH`; on the host it is, and `ddev` execs into the container.
+Detect with `command -v ddev` or `$IS_DDEV_PROJECT`.
 
 ```bash
 ddev dbgp-proxy on                                        # from a host / sandbox
@@ -161,8 +161,8 @@ ddev xdebug-run -k claude vendor/bin/typo3 scheduler:run
 /var/www/html/.ddev/xdebug/xdebug-run -k claude vendor/bin/typo3 scheduler:run
 ```
 
-Running on a sandboxed host also puts the MCP server outside the container, which needs the
-host-side `.mcp.json` variant — see the doc.
+The MCP server runs in the container either way: `.mcp.json` starts it through `.ddev/xdebug/xdebug-mcp`,
+which uses `docker exec -i` from the host (`ddev exec` drops stdin).
 
 Rules that are not discoverable from the code:
 
@@ -252,6 +252,9 @@ Rules that are not discoverable from the code:
 
 **MANDATORY: Every change-set MUST pass ALL checks before committing.**
 
+The commands below are as run inside the web container. On the host, prefix each with `ddev` (`ddev composer tests:solr:phpstan`);
+the suites need the container's PHP, database and Solr.
+
 ### 1. PHPStan (MUST succeed)
 ```bash
 composer tests:solr:phpstan
@@ -302,6 +305,21 @@ is not obvious from the diff. Do not narrate the diff or pad with context the re
 Branch strategy:
 - `main` - Latest development
 - `release-X.X.x` - Release maintenance branches
+
+### Pull requests always come from the own fork
+
+In this repository and in every `packages/ext-*` repository, `origin` is the developer's own fork
+and `upstream` is the canonical `TYPO3-Solr/*` repository. Check with `git remote -v` first; some
+checkouts carry many more remotes.
+
+* **Every change reaches `upstream` through a pull request from the fork.** Push the branch to
+  `origin`, then open the pull request against the `upstream` branch. Never push a topic branch to
+  `upstream`, and never open a pull request from a branch that lives there.
+* **A newly checked out or created branch must track the fork right away**, under its own name,
+  no matter where it was created from. The commands are in the next section. Verify with
+  `git branch -vv` before handing the branch over: it must show `[origin/<branch>]`.
+* **Exception: security work.** Branches for a not yet published security issue go to the private
+  fork of its advisory only, never to `origin` or `upstream`, and track that private remote.
 
 ### MOST IMPORTANT GIT RULE: never leave a working branch tracking `upstream`
 
