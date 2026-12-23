@@ -14,6 +14,7 @@
           "apache-solr-for-typo3/introduction-solrconsole":       "13.2",
           "apache-solr-for-typo3/introduction-solrdebugtools":    "13.2",
           "apache-solr-for-typo3/introduction-solrfal":           "13.2",
+          "apache-solr-for-typo3/introduction-tika":              "13.2",
 
           "apache-solr-for-typo3/php-solr-explain":               "4.0.99",
           "apache-solr-for-typo3/solr":                           "13.2.99",
