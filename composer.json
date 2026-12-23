@@ -53,12 +53,13 @@
     "typo3/cms-core": "^13.4"
   },
   "require-dev": {
-    "dg/bypass-finals": "^1.6",
+    "brianium/paratest": "^7.8.5",
+    "dg/bypass-finals": "^1.9",
     "phpstan/phpstan": "^1.10",
     "phpstan/phpstan-phpunit": "^1.3",
-    "phpunit/phpunit": "^11.4",
+    "phpunit/phpunit": "^11.5.55",
     "typo3/coding-standards": "v0.8.0",
-    "typo3/testing-framework": "^9.0.1"
+    "typo3/testing-framework": "^9.5.0"
   },
   "autoload-dev": {
     "psr-4": {
@@ -138,7 +139,7 @@
       "/bin/bash -c 'rm -Rf packages/*/{.Build,.*.cache,*.cache,composer.lock,var}'"
     ],
     "tests:cleanup-databases": [
-      "/bin/bash -c 'mysql -u\"$typo3DatabaseUsername\" -p\"$typo3DatabasePassword\" -h\"$typo3DatabaseHost\" -e \"SELECT schema_name FROM information_schema.schemata WHERE schema_name LIKE \\\"${typo3DatabaseName}_ft%\\\"\" -sN 2>/dev/null | while read db; do mysql -u\"$typo3DatabaseUsername\" -p\"$typo3DatabasePassword\" -h\"$typo3DatabaseHost\" -e \"DROP DATABASE \\`$db\\`\" 2>/dev/null; done; echo \"Cleaned up stale test databases.\"'"
+      "/bin/bash -c 'set -e -o pipefail; export MYSQL_PWD=\"$typo3DatabasePassword\"; mysql --no-defaults -u\"$typo3DatabaseUsername\" -h\"$typo3DatabaseHost\" -e \"SELECT schema_name FROM information_schema.schemata WHERE schema_name LIKE \\\"${typo3DatabaseName}_ft%\\\"\" -sN | while read db; do mysql --no-defaults -u\"$typo3DatabaseUsername\" -h\"$typo3DatabaseHost\" -e \"DROP DATABASE \\`$db\\`\"; done; echo \"Cleaned up stale test databases.\"'"
     ],
     "tests:setup": [
       "@composer install"
@@ -150,7 +151,7 @@
     "tests:solr:integration": [
       "Composer\\Config::disableProcessTimeout",
       "@tests:cleanup-databases",
-      "phpunit --configuration packages/ext-solr/Build/Test/IntegrationTests.xml --bootstrap=vendor/typo3/testing-framework/Resources/Core/Build/FunctionalTestsBootstrap.php --colors"
+      "paratest --configuration packages/ext-solr/Build/Test/IntegrationTests.xml --bootstrap=vendor/typo3/testing-framework/Resources/Core/Build/FunctionalTestsBootstrap.php --colors"
     ],
     "tests:solr:phpstan": [
       "phpstan analyze -c packages/ext-solr/Build/Test/phpstan.neon -- packages/ext-solr/Classes packages/ext-solr/Tests"

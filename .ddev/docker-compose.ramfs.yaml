@@ -1,0 +1,14 @@
+services:
+  db-tests:
+    image: mysql:8.0
+    tmpfs:
+      # MySQL test data in RAMFS (4GB for integration test databases)
+      - /var/lib/mysql:size=4G,mode=1777
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    # No host port: main's solr-ddev-site already binds 3307, and both projects run side by side.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
