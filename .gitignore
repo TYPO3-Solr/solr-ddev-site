@@ -25,6 +25,7 @@ nbproject
 /releses/
 
 .ddev/tika-jars/
+# Left behind by the former Claude Code installation in the web container; holds login data.
 .ddev/claude-code/
 
 # Per-developer Claude Code settings (permissions, enabled MCP servers) — never commit.
