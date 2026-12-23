@@ -1,4 +1,4 @@
-name: solr-13.1
+name: solr-13.2
 type: typo3
 docroot: public
 php_version: "8.2"
