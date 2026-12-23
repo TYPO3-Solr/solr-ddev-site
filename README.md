@@ -34,3 +34,12 @@ ddev start
 ```
 
 > **Linear history:** EXT:solr* repositories use a linear history — always `git rebase`, never `git merge`.
+
+## Apache Solr 10
+
+The Solr containers are built from `packages/ext-solr/Docker/SolrServer`. Once EXT:solr `release-13.2.x` moves to Apache Solr 10 ([ext-solr#4903](https://github.com/TYPO3-Solr/ext-solr/pull/4903)), the volumes written by Apache Solr 9 do not start anymore. Start with empty volumes and reindex:
+
+```bash
+ddev solr:clean:ddev-site
+ddev start
+```
