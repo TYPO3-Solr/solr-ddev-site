@@ -32,6 +32,13 @@ if [ "$(git branch --list --all "*$current_ddev_site_branch")" ] ; then
    echo "Checking out ext-$EXT_SOLR_PLUGIN_NAME \"$current_ddev_site_branch\" as on solr-ddev-site repository."
    echo "This makes it possible to provide the working TYPO3 instances with needed datasets(Pages, CEs, files, etc.)."
    git checkout "$current_ddev_site_branch"
+# Add-ons do not branch for every EXT:solr minor: release-13.2.x runs with ext-tika release-13.1.x, ext-solrfal release-13.0.x, etc.
+elif [[ "$current_ddev_site_branch" =~ ^release-([0-9]+)\.([0-9]+)\.x$ ]] \
+  && fallback_branch=$(git branch --list --remotes "*/release-${BASH_REMATCH[1]}.*.x" --format='%(refname:lstrip=3)' \
+    | awk -F. -v minor="${BASH_REMATCH[2]}" '$2 <= minor' | sort -uV | tail -n 1) \
+  && [ -n "$fallback_branch" ]; then
+   echo "ext-$EXT_SOLR_PLUGIN_NAME has no branch \"$current_ddev_site_branch\", checking out its nearest older release branch \"$fallback_branch\"."
+   git checkout "$fallback_branch"
 else
   echo "The branch $current_ddev_site_branch of current solr-ddev-site project does not exist on ext-$EXT_SOLR_PLUGIN_NAME,"
   echo "leaving ext-$EXT_SOLR_PLUGIN_NAME in $(git rev-parse --symbolic-full-name --abbrev-ref HEAD) branch."
