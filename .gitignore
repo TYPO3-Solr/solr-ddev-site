@@ -27,6 +27,10 @@ nbproject
 .ddev/tika-jars/
 .ddev/claude-code/
 
+# Per-developer Claude Code settings (permissions, enabled MCP servers) — never commit.
+# .ddev/config.*.local.y*ml is already covered by DDEV's own .ddev/.gitignore.
+.claude/*.local.json
+
 # Don't manage DDEVs .gitignore manually
 .ddev/.gitignore
 
