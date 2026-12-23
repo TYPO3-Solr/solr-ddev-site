@@ -35,6 +35,14 @@ ddev start
 
 > **Linear history:** EXT:solr* repositories use a linear history — always `git rebase`, never `git merge`.
 
+## Debugging with Xdebug
+
+`ddev xdebug on` works as DDEV ships it. `ddev dbgp-proxy on` additionally lets PHPStorm and
+Claude Code debug side by side through a DBGp proxy in the web container; `ddev dbgp-proxy off`
+reverts it. On this branch the proxy listens on `127.0.0.1:9132` (PHPStorm → Settings → PHP →
+Debug → DBGp Proxy, IDE key `PHPSTORM`), so it runs next to `main` on `9140`. See
+[Xdebug & DBGp](Documentation/Xdebug-DBGp.md).
+
 ## Apache Solr 10
 
 The Solr containers are built from `packages/ext-solr/Docker/SolrServer`. Once EXT:solr `release-13.2.x` moves to Apache Solr 10 ([ext-solr#4903](https://github.com/TYPO3-Solr/ext-solr/pull/4903)), the volumes written by Apache Solr 9 do not start anymore. Start with empty volumes and reindex:

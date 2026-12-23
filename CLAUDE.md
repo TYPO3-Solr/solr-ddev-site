@@ -133,6 +133,55 @@ against TYPO3 13.4 in `vendor/typo3/cms-*`. In EXT:solr, ports carry the series 
     e.g. ``:php:`getTaskParameters()` ``. Note that file is not fully consistent: it also has
     class names in plain ``literals``, which are the older form, not the target.
 
+## Debugging with Xdebug
+
+Opt-in and off by default: `ddev dbgp-proxy on` loads Xdebug, enables DBGp routing and starts
+the proxy; `off` reverts all three. Full setup in `Documentation/Xdebug-DBGp.md`. The proxy port
+of this branch is `9132`.
+
+```bash
+ddev dbgp-proxy on
+ddev xdebug-run -k claude vendor/bin/typo3 scheduler:run
+ddev dbgp-proxy off
+```
+
+Claude Code runs on the host, the MCP server in the web container: `.mcp.json` starts it
+through `.ddev/xdebug/xdebug-mcp`, which uses `docker exec -i` (`ddev exec` drops stdin).
+
+Rules that are not discoverable from the code:
+
+* **Debug tests with plain `phpunit`, never `composer tests:solr:*`.** Composer's
+  XdebugHandler restarts PHP *without* Xdebug, and the trigger additionally fires on
+  `composer`, `paratest` and `phpunit-wrapper` — each opens a DBGp session that blocks
+  waiting for commands, so the suite never reaches the test. Use
+  `ddev xdebug-run -k claude vendor/bin/phpunit -c packages/ext-solr/Build/Test/IntegrationTests.xml
+  --bootstrap=vendor/typo3/testing-framework/Resources/Core/Build/FunctionalTestsBootstrap.php --filter <Test>`;
+  the `IntegrationTests.xml` of EXT:solr 13.2.x points its bootstrap to its own `.Build/vendor`.
+* **Always `detach` when finished.** After the last breakpoint the session sits at
+  `stopping` and the PHP process stays blocked — a web request hangs until then.
+* **Remove pending breakpoints.** They live in the MCP server, outlive the session and
+  re-arm on the next connection. This is how a "phantom" hang gets reported days later.
+* **Leave Xdebug off** (`dbgp-proxy off`) so the project default is restored.
+* `get_variable` truncates strings (`"pages"` → `"pa"`); use `evaluate` for real values.
+* `list_sessions` can report `starting` while already paused — trust the breakpoint's
+  `hitCount`.
+* **Web requests route by cookie, and the two destinations use different ones:**
+  `XDEBUG_SESSION=claude` for the MCP, `XDEBUG_TRIGGER=PHPSTORM` for the IDE. A pill in the
+  frontend and backend top bar switches them, so ask the developer to select `claude` there
+  rather than to install a browser extension. `xdebug.idekey` is *not* a fallback: under
+  `start_with_request = trigger` a request with neither cookie starts no session at all.
+* **An empty proxy log is a diagnosis, not a dead end.** No `Start new server connection`
+  means nothing triggered; `Could not find IDE connection` means the client never registered;
+  `Init forwarded, start pipe` without a halt means a missing path mapping.
+* **Page indexing runs in two processes.** Unlike `main`, EXT:solr 13.2.x renders the page
+  through an HTTP request to the frontend (`PageIndexerRequest`). The CLI session of
+  `xdebug-run -k claude vendor/bin/typo3 scheduler:run --task=2 --force` ends at that request;
+  the PHP-FPM worker that renders the page needs its own trigger.
+* **Coverage answers reachability, the debugger answers why.** Never step through code to
+  find out whether it is dead — that samples one path per run. Use `xdebug.mode=coverage`
+  over a production run and over the suite, and compare. Recipes for both, including call
+  breakpoints, logpoints and step filters, are in `Documentation/Xdebug-DBGp.md`.
+
 ## Commit Quality Requirements
 
 **MANDATORY: Every change-set MUST pass ALL checks before committing.**

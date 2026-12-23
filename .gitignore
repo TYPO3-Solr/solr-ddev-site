@@ -28,6 +28,8 @@ nbproject
 # Left behind by the former Claude Code installation in the web container; holds login data.
 .ddev/claude-code/
 
+.ddev/xdebug.log
+
 # Per-developer Claude Code settings (permissions, enabled MCP servers) — never commit.
 # .ddev/config.*.local.y*ml is already covered by DDEV's own .ddev/.gitignore.
 .claude/*.local.json
